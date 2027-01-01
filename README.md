@@ -1,136 +1,75 @@
-# Deploying and Configuring an Azure Standard Load Balancer with NAT Gateway and Availability Architecture
+# Load Balancing Two Web Servers with an Azure Standard Load Balancer and NAT Gateway
 
-Comprehensive documentation detailing the deployment of an Azure Load Balancer (`LoadBalancer`), NAT Gateway (`NATGateway`), and backend virtual machines (`VM1` and `VM2`) configured within the West Europe region. The architecture implements secure outbound internet connectivity via NAT Gateway and high-availability Layer 4 traffic distribution.
+## Objective
 
----
+Deploy a Standard Load Balancer and a NAT Gateway in West Europe, install IIS on two backend Windows virtual machines, and validate load-balanced HTTP traffic through the load balancer frontend.
 
-## 1. Architecture & Provisioned Resources
+## Resources Created
 
-### Core Infrastructure Topology
+- Standard Load Balancer `LoadBalancer` with frontend IP `10.1.0.4`, backend pool `myBackendPool`, HTTP rule `myHTTPRule` on TCP port 80, and health probe `myHealthProbe`
+- Standard NAT Gateway `NATGateway` with public IP `NATIP` for outbound connectivity
+- Virtual network `VNet` with address space `10.1.0.0/16` and backend subnet `myBackendSubnet` (`10.1.0.0/24`)
+- Windows Server 2022 virtual machines `VM1` (`10.1.0.5`) and `VM2` (`10.1.0.6`), Standard B2s
+- Test virtual machine `testvm` (`10.1.0.7`), Standard B2s
+- Azure Bastion host `VNet-Bastion`
 
-| Resource Type | Resource Name | Specification / Tier | Region / Location |
-| :--- | :--- | :--- | :--- |
-| **Load Balancer** | `LoadBalancer` | Standard SKU, Regional | West Europe |
-| **NAT Gateway** | `NATGateway` | Standard SKU | West Europe |
-| **NAT Public IP** | `NATIP` | Static Standard IPv4 | West Europe |
-| **Virtual Network** | `VNet` | Address Space: `10.1.0.0/16` | West Europe |
-| **Backend Subnet** | `myBackendSubnet` | Address Prefix: `10.1.0.0/24` | West Europe |
-| **Bastion Host** | `VNet-Bastion` | Basic SKU | West Europe |
-| **Virtual Machine 1** | `VM1` | Standard B2s, Windows Server 2022 Datacenter | West Europe |
-| **Virtual Machine 2** | `VM2` | Standard B2s, Windows Server 2022 Datacenter | West Europe |
-| **Test Virtual Machine** | `testvm` | Standard B2s, Windows Server 2022 Datacenter | West Europe |
+## Implementation
 
----
+### 1. Review the deployed resources
 
-### Provisioned Environment Validation
+Reviewed the resource group to confirm the load balancer, NAT Gateway, virtual network, Bastion host, and virtual machines were provisioned in West Europe.
 
-![Resource Group Inventory](images/resources.png)
+![Resource group resources](images/01-resource-group-resources.png)
 
-*Resource group overview confirming successful provisioning of the Load Balancer, NAT Gateway, virtual network, Bastion host, and backend virtual machine instances.*
+### 2. Inspect the virtual network
 
----
+Reviewed `VNet` and its subnet configuration for the backend workloads.
 
-## 2. Step-by-Step Implementation
+![Virtual network overview](images/02-virtual-network.png)
 
-### Step 1: Inspect Virtual Network Configuration
+### 3. Configure the NAT Gateway
 
-Reviewed the core virtual network (`VNet`) topology, address space allocations, and subnet configurations supporting backend workloads and management services.
+Reviewed `NATGateway` and its public IP association, providing outbound SNAT connectivity for the backend subnet.
 
-* **Virtual Network:** `VNet`
-* **Address Space:** `10.1.0.0/16`
-* **Subnet:** `myBackendSubnet` (`10.1.0.0/24`)
+![NAT Gateway overview](images/03-nat-gateway.png)
 
-![Virtual Network Overview](images/vnet.png)
+### 4. Configure the load balancer
 
-*Reviewing essentials and parameters for virtual network VNet.*
+Reviewed `LoadBalancer`, verifying the frontend IP, backend pool, health probe, and HTTP load-balancing rule.
 
----
+![Load Balancer overview](images/04-load-balancer.png)
 
-### Step 2: Configure NAT Gateway for Outbound Connectivity
+### 5. Inspect the backend virtual machines
 
-Provisioned and inspected the NAT Gateway (`NATGateway`) resource attached to the virtual network subnets to ensure secure, scalable outbound SNAT connectivity.
+Confirmed `VM1` and `VM2` were running with private IP addresses `10.1.0.5` and `10.1.0.6` in `myBackendSubnet`.
 
-* **NAT Gateway Name:** `NATGateway`
-* **SKU:** Standard
-* **Public IP:** `NATIP`
+![VM1 overview](images/05-vm1-overview.png)
 
-![NAT Gateway Overview](images/nat-gateway.png)
-*Reviewing NAT Gateway configuration and outbound IP address associations.*
+![VM2 overview](images/06-vm2-overview.png)
 
----
+### 6. Inspect the test virtual machine
 
-### Step 3: Configure Load Balancer Frontends and Backend Pools
+Reviewed `testvm` in the backend subnet, used for internal load-balancing validation.
 
-Inspected the deployed Standard Load Balancer (`LoadBalancer`) configuration, verifying frontend IP bindings, backend address pools, health probes, and load-balancing rules.
+![Test virtual machine overview](images/07-test-vm-overview.png)
 
-* **Load Balancer Name:** `LoadBalancer`
-* **SKU / Tier:** Standard / Regional
-* **Frontend IP:** `10.1.0.4`
-* **Backend Pool:** `myBackendPool`
-* **Load Balancing Rule:** `myHTTPRule` (TCP Port 80)
-* **Health Probe:** `myHealthProbe` (TCP Port 80)
+### 7. Install IIS on the backend virtual machines
 
-![Load Balancer Overview](images/load-balancer.png)
+Installed the Web Server feature with management tools in PowerShell on `VM1` and `VM2`, and customized each default page with the computer name.
 
-*Reviewing Load Balancer essentials, backend pool membership, and routing rules.*
+![Install IIS on VM1](images/08-install-iis-vm1.png)
 
----
+![Install IIS on VM2](images/09-install-iis-vm2.png)
 
-### Step 4: Provision and Configure Backend Virtual Machines
+## Validation
 
-Inspected compute and networking properties for the backend virtual machines (`VM1` and `VM2`) to confirm runtime status, private IP allocations, and NAT Gateway integration.
+Opened `http://10.1.0.4` and received the customized IIS page from a backend virtual machine, confirming HTTP traffic was distributed through the load balancer frontend.
 
-* **Virtual Machine 1:** `VM1` (`10.1.0.5`) bound to `VNet/myBackendSubnet` with NAT Gateway outbound mapping.
-* **Virtual Machine 2:** `VM2` (`10.1.0.6`) bound to `VNet/myBackendSubnet` with NAT Gateway outbound mapping.
+![Validate load balancer traffic](images/10-validate-load-balancer.png)
 
-![Virtual Machine 1 Overview](images/vm1.png)
+## Key Learnings
 
-*Inspecting properties, private/public IP bindings, and network settings for VM1.*
-
-![Virtual Machine 2 Overview](images/vm2.png)
-
-*Inspecting properties, private/public IP bindings, and network settings for VM2.*
-
----
-
-### Step 5: Provision and Inspect Test Virtual Machine
-
-Reviewed the supplementary test virtual machine (`testvm`) configuration within the backend subnet used for internal connectivity and load balancing validation tests.
-
-* **Computer Name:** `testvm`
-* **Subnet:** `VNet/myBackendSubnet` (`10.1.0.7`)
-* **Operating System:** Windows Server 2022 Datacenter
-
-![Test Virtual Machine Overview](images/test-vm.png)
-
-*Inspecting properties and network placement for testvm.*
-
----
-
-### Step 6: Install Web Server Features on Backend Compute Nodes
-
-Executed PowerShell automation scripts on backend instances to install Internet Information Services (IIS) and configure customized landing pages identifying individual nodes.
-
-* **PowerShell Feature Install:** `Install-WindowsFeature -name Web-Server -IncludeManagementTools`
-* **Content Customization:** Replaced default placeholder with dynamic host identification strings (`Hello World from VM1` / `Hello World from VM2`).
-
-![Install IIS Feature on VM1](images/add-iis-feature-vm1.png)
-
-*Executing PowerShell deployment script and customizing web root content on VM1.*
-
-![Install IIS Feature on VM2](images/add-iis-feature-vm2.png)
-
-*Executing PowerShell deployment script and customizing web root content on VM2.*
-
----
-
-### Step 7: Validate Load Balanced Traffic Distribution
-
-Tested internal HTTP requests routed through the Load Balancer frontend IP (`10.1.0.4`) from test instances to confirm successful Layer 4 traffic distribution across backend compute nodes.
-
-* **Target URL:** `http://10.1.0.4`
-* **Validation Result:** HTTP requests successfully load balanced and answered by backend web servers.
-
-![Validate Load Balancer Traffic](images/validate-lb.png)
-
-*Browser test validating successful response routing from backend compute nodes via Load Balancer.*
+- Standard Load Balancer frontend, backend pool, health probe, and rule configuration
+- NAT Gateway outbound connectivity for backend subnets
+- Installing and customizing IIS with PowerShell
+- Validating Layer 4 load balancing through a frontend IP address
